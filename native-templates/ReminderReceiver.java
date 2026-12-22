@@ -17,6 +17,11 @@ public class ReminderReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         SharedPreferences prefs = context.getSharedPreferences(PlaybackService.PREFS_NAME, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean("reminderEnabled", false)) return;
+        ReminderPlugin.refreshDue(context);
+        DueHymnsWidgetProvider.refreshAll(context);
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
         int dueCount = prefs.getInt("dueCount", 0);
 
         createChannel(context);

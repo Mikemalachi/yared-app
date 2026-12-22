@@ -33,7 +33,9 @@ jobs:
         run: npm install
 
       - name: Add Android platform
-        run: npx cap add android
+        run: |
+          npx cap add android
+          sed -i -E 's/versionCode [0-9]+/versionCode 20600/;s/versionName "[^"]+"/versionName "2.6.0"/' android/app/build.gradle
 
       - name: Sync web assets into native project
         run: npx cap sync android
@@ -47,7 +49,7 @@ jobs:
 
       - name: Register the background-playback service, receivers, and widget in the manifest
         run: |
-          sed -i 's#</application>#    <service android:name=".PlaybackService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    <receiver android:name=".ReminderReceiver" android:exported="false" />\n    <receiver android:name=".BootReceiver" android:exported="false">\n        <intent-filter>\n            <action android:name="android.intent.action.BOOT_COMPLETED" />\n        </intent-filter>\n    </receiver>\n    <receiver android:name=".DueHymnsWidgetProvider" android:exported="true">\n        <intent-filter>\n            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n        </intent-filter>\n        <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_hymns_widget_info" />\n    </receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</application>#    <service android:name=".PlaybackService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    <receiver android:name=".ReminderReceiver" android:exported="false" />\n    <receiver android:name=".BootReceiver" android:exported="false">\n        <intent-filter>\n            <action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n        </intent-filter>\n    </receiver>\n    <receiver android:name=".DueHymnsWidgetProvider" android:exported="true">\n        <intent-filter>\n            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n        </intent-filter>\n        <meta-data android:name="android.appwidget.provider" android:resource="@xml/due_hymns_widget_info" />\n    </receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
 
       - name: Register as an audio file handler ("Open with" / share target)
         run: |

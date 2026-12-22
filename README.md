@@ -1,113 +1,90 @@
-# Yared Hymn Tracker — Capacitor Android build
+# Yared Hymn Tracker 2.6.0
 
-This repo builds the app into a real installable Android APK using
-GitHub's own cloud servers.
+Open **www/index.html** directly in a browser for a self-contained trial. The file includes the player, practice tools, PDF reader, OCR model, and a short instrumental exercise. No local web server, account or GitHub upload is needed to practice with local files.
 
-## How it works
+## Download hymns and save folders
 
-1. `www/index.html` is the entire app (single file, offline-capable).
-2. `assets/icon.png` is the app icon (Saint Yared). The workflow runs
-   `@capacitor/assets` to generate every required Android icon size
-   and adaptive-icon layer from it automatically.
-3. `native-templates/` holds the native Android files that give the app
-   real background playback with a notification (play/pause/next/previous,
-   survives the screen turning off), a daily practice reminder, and a
-   home screen widget:
-   - `PlaybackService.java` — foreground Service showing the persistent
-     playback notification; also persists current state for the widget.
-   - `PlaybackNotificationPlugin.java` — bridges the web page's JS to
-     that Service.
-   - `AudioFileSaverPlugin.java` — saves audio into a real
-     `Music/Yared music/<month>/<celebration>/` folder structure.
-   - `ReminderPlugin.java` / `ReminderReceiver.java` / `BootReceiver.java` —
-     schedules a daily local notification ("N hymns due for review"),
-     and reschedules it after the device reboots (alarms don't survive
-     a restart on their own).
-   - `DueHymnsWidgetProvider.java` + `res/layout/widget_due_hymns.xml` +
-     `res/xml/due_hymns_widget_info.xml` — a home screen widget showing
-     up to 3 due hymn titles plus play/pause/next/previous controls.
-   - `MainActivity.java` — registers all of the above, requests the
-     microphone + notification permissions on first launch, and
-     captures audio files handed to the app via "Open with" from a
-     file manager or a share sheet.
-   - `IncomingAudioPlugin.java` — holds that captured audio for the
-     JS side to pick up and feed straight into the Add wizard.
-4. `.github/workflows/build-android.yml` runs on every push to `main`
-   (or manually via **Run workflow**) and, entirely on GitHub's
-   servers:
-   - installs Node, a JDK, and the Android SDK
-   - adds the Android platform via Capacitor (`npx cap add android`)
-   - copies `www/` into the native project (`npx cap sync android`)
-   - generates the app icon from `assets/icon.png`
-   - adds the required permissions to the Android manifest
-   - registers the playback Service, the reminder/boot receivers, and
-     the widget provider in the manifest
-   - adds the MediaStyle notification dependency to Gradle
-   - copies every file from `native-templates/` into the native project
-   - builds a debug APK with Gradle
-   - uploads the APK as a downloadable build artifact
+1. Tap **+ → Paste link** to add a song. **Use folders from this link** starts with the recognized music house and keeps its subfolders. Check the path and change it as needed. When adding from inside a library folder, Yared starts with that folder.
+2. For a group, go to **Library → Batch add**. Paste one URL per line, or use `Title | Category | URL`. You can also pick local files. **Add & download all** adds the group, reuses matching links and tries each recording. **Review each hymn** lets you make changes first.
+3. **Library → Downloads** lists the current filter or folder, including its subfolders. You can also use **Select → Download**, **Queue → Download queue**, or **••• → Save audio**. Choose **Keep offline** to store music for playback inside Yared. **Stop after this hymn** finishes the current item. **Retry failed** leaves successful items alone.
+4. To keep separate files, use **Save audio file** for one track, **Save to folder** in a browser with folder access, **Save to Music** in the Android app or **Download ZIP** on any platform. Open a ZIP in the device's Files app and extract it to create the folders. For large collections, export a few folders at a time.
+5. Choose whether to include **Lyrics**, **Pages** and **Recordings**. Yared uses your chosen library path first, then a recognized link path, then month, celebration and category. With no usable information, it files the hymn under **Unsorted**. Existing unfiled links can be organized from Downloads with a confirmation. Check the paths before applying the change.
 
-**Why background playback needs native code:** Android suspends a
-WebView's JavaScript (and any HTML5 `<audio>` playing in it) within
-seconds of the screen turning off or the app going to the background —
-that's an OS battery protection, not something fixable from the web
-page itself. A foreground Service with a visible notification is the
-only way around it, which is why this piece lives in `native-templates/`
-rather than in `www/index.html`.
+A folder export can contain these files.
 
-**Scope notes on the reminder and widget:**
-- The daily reminder uses an inexact repeating alarm (no special
-  "exact alarm" permission needed) — Android may fire it within a
-  window around your chosen time rather than the exact minute, which
-  is a reasonable trade-off for a once-a-day reminder.
-- The widget shows up to 3 due hymn titles as fixed lines, not an
-  infinitely scrollable list — a true scrollable widget list needs a
-  much larger native component (a RemoteViewsService) that wasn't
-  worth the added complexity for a 3-line summary.
-- Widget playback controls work reliably whenever the app has an
-  active session (you were using it, then backgrounded it). If the
-  app process has been fully killed by Android, tapping a control
-  button opens the app instead of silently controlling playback —
-  there's no way around that without a much larger always-on native
-  architecture.
+| Example path | Contents |
+| --- | --- |
+| Yared music/ዜማ ቤት/mahlet yared/Hymn.mp3 | Original audio |
+| Yared music/ዜማ ቤት/mahlet yared/Lyrics/Hymn.txt | Editable words |
+| Yared music/ዜማ ቤት/mahlet yared/Lyrics/Hymn.lrc | Lines with timestamps when available |
+| Yared music/ዜማ ቤት/mahlet yared/Pages/Hymn/Page 001.png | Scanned or imported page |
+| Yared music/ዜማ ቤት/mahlet yared/Recordings/Hymn/01 Take.wav | A practice take, with its original format |
 
-## Getting your APK
+The Android app saves music under Music and other documents under Download. A ZIP keeps everything together. A file export is for listening, reading and sharing. Use **Export backup** to preserve progress and settings. Keep recordings and any exported private links safe.
 
-1. Go to the **Actions** tab of this repo.
-2. Open the latest **Build Android APK** run (or click **Run workflow**
-   to trigger one manually).
-3. Wait for it to finish (a few minutes).
-4. Scroll down to **Artifacts** and download `yared-hymn-tracker-apk`
-   (it's a zip containing `app-debug.apk`).
-5. Unzip it and install `app-debug.apk` — allow install-from-this-source
-   the first time.
+### When a website allows playback but blocks direct browser downloads
 
-This is a debug-signed build, which is fine for installing on your own
-device. It is not set up for Play Store distribution.
+The public Ethiopian Orthodox music archive allowed playback but did not give the browser permission to read the MP3 bytes during testing. Choose one of the following routes.
 
-## Updating the app
+- **HTML on a phone** — In Downloads, press and hold **Open MP3** and choose **Download link**, or open the audio and use its download menu. Return to the hymn, tap **Attach file** and choose the saved MP3. This keeps its web link. **Attach several files** matches unique original filenames on selected links. Use **Attach file** for duplicates and renamed files. **Save link list** makes a text file for an external download manager.
+- **Local desktop launcher** — Extract the project ZIP on a computer with Python 3.9 or newer. From its folder run `python3 Yared-local.py` on macOS or Linux, or `py Yared-local.py` on Windows. Leave the terminal open. If a browser does not open, use the address printed there. Paste one or more public archive URLs through **Batch add**. The launcher reads supported HTTPS audio files under ethiopianorthodox.org/churchmusic/ on your computer. It listens only on 127.0.0.1 port 8765 and serves no other local files. Press Ctrl+C when done. This browser origin has its own library. Export files or a backup to move them to a phone.
+- **Installed Android app** — The included Android source uses a native downloader first. This ZIP contains the project for building the app.
+- **Connected Google Sheet** — If you already use the optional integration, Yared can request the recording through your own script. The link is sent to your configured deployment. The script has a 45 MB audio limit. It may also be subject to Google service quotas.
 
-Replace `www/index.html` with a newer version and commit — the
-workflow re-runs automatically and produces a fresh APK. The native
-files in `native-templates/` only need to change if you want to modify
-the background-playback behavior itself.
+### Paste or scan lyrics
 
-## Google Sheets sync
-The app can sync two ways with a Google Sheet (titles, category, month, celebration, audio
-links, status, length, practice count, lyric images via Drive). The server side is a small
-Apps Script in `google-sheets-sync/Code.gs` — follow `google-sheets-sync/SETUP.md` once, then
-paste the web app URL and secret key into the app's Home → Google Sheets sync card.
+Use **Paste** in Add or Edit, or **Paste lyrics** in the player's Lyrics panel. Use the keyboard or long-press menu if the browser blocks clipboard access. **Letters only** cleans pasted text. **Undo** restores the previous text after paste, cleaning or scan insertion.
 
-## Web version (iPad / PC)
-The same app is published as a web app from the `www/` folder by
-`.github/workflows/deploy-web.yml`, at https://mikemalachi.github.io/yared-app/
+In **Lyrics & OCR**, select a saved page, choose images or paste a clipboard image. Both **Skip small signs above letters** and **Amharic letters only** start enabled. The first option masks small, detached marks above the letter rows on a working copy. The second keeps the Ethiopic syllabary, spaces and line breaks. **Show raw text** reveals unfiltered OCR output for that scan. To read the original image without masking, turn off sign removal and scan again. Check the draft before choosing **Use this text** or **Append**, then save the lyrics. Signs touching the letters, tilted pages, handwriting and unusual fonts can still cause errors. Attach images in Add or Edit to keep them as pages.
 
-One-time: on GitHub open the repo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-After that every push that changes `www/` redeploys it.
-(GitHub Pages is free for public repos; a private repo needs a paid GitHub plan for Pages.)
+### Use the mini-player
 
-* **iPad:** open the link in Safari → Share → **Add to Home Screen**. It opens full-screen and works offline.
-* **PC:** open it in Chrome or Edge → the install icon in the address bar (or just bookmark it).
-* Each device keeps its own library; connect each one to the same Google Sheet (scan the QR) to share hymns,
-  status and lyric images between them.
-* Phone-only features (lock-screen controls, reminders, home-screen widget, "open with") need the Android app.
+Start playback, then leave Practice. The top row moves between hymns. The lower **Prev part** and **Next part** buttons step through marked phrases, then use timed lyric lines when phrases are absent. With neither, the buttons move ten seconds. An active A–B loop or Teacher or Continuous session uses its own segments. The course player has the same part controls.
+
+## A two-minute tour
+
+1. On **Today**, select **Try a sample**. The 12-second instrumental exercise has three marked phrases and timed cues. It is a synthetic listening exercise. No hymn recording has been supplied with it.
+2. Tap **Play**, then **Learn → Join phrases**. Listen to the end of one phrase and the start of the next. Sing during the pause. Try **Hint**, **Check answer**, and a self-rating.
+3. Open **Test** to record or import your voice. Use **Compare two takes** for an earlier and later attempt. The microphone depends on browser permissions. If a file viewer shows a static page, open the downloaded HTML in a full browser.
+4. Return to **Today** to adjust the practice goal or resume a lesson. In **Library**, tap a hymn to practice. Tap the three-dot button to edit, favorite, queue, download or create a lesson.
+5. In **Journey**, choose ዜማ ቤት to create a first course with the sample. Set the completion rule under the course map. In **Progress**, review your sessions, difficult phrases and achievements.
+
+## Keep your library
+
+The app stores data on the current device in the current browser profile. Opening an HTML file, an installed app and a hosted site can give you different libraries. A file viewer may deny storage. If Yared shows **Temporary session**, export before closing. Keep a backup before switching devices, clearing browser data, changing your installation or installing a differently signed APK.
+
+Use **Settings → Storage, backups & trash → Export backup**. Keep this JSON file private. It can include recordings, old audio retained for recovery, active hymns, images, courses, XP, queue, history, appearance, rhythm patterns, plans and classroom records. Trash and sync credentials are excluded. Confirm the file was saved before deleting any originals. Large libraries need free memory for export and restore.
+
+**Import backup** accepts the older format and the 2.5 format. Review the preview. **Restore and update** updates matching hymns and the included settings and keeps unrelated hymns. **Only add new hymns** preserves current settings. Restore an accidentally deleted hymn from Trash before emptying it. If a replacement recording fails, check **Previous audio** in Storage.
+
+## Practice and teaching
+
+- **Today** prioritizes difficult, new and due phrases, upcoming celebrations and assigned lessons. Times are estimates. A small library may finish early. Use **View plan** to start over. A session saved mid-lesson resumes at the current step.
+- **Listen** includes A–B repeats and time-stamped notes. **Learn** includes Teacher, Continuous and Phrases. **Test** hides the words for recall. Accuracy comes from the learner or teacher. There is no automatic singing or pitch grade.
+- **Lyrics** offers full text, opening words, hidden text and original pages. Add a PDF or photo from Edit. Digital PDFs supply text when available. For scans, run offline OCR, correct the draft, then choose **Save & time lines**. Tap each lyric line on its first syllable and assign a page number. Select **Pages** for automatic turns. Clear, upright Ethiopic print works best. The embedded Amharic model can misread Geʽez, notation and handwriting. Try smaller batches on a low-memory device.
+- **Kebero** in the player saves the rhythm, tempo, first beat, count-in and drum volume per hymn. Use **Set first beat now** to re-align during playback. Create and save a custom rhythm in the rhythm studio. The presets are editable practice examples.
+- **Calendar** displays Gregorian and Ethiopian days. Choose a date, name the celebration, set minutes and select hymns. Rehearsal switches to the full playlist in the final two days. Choose dates according to your own church calendar.
+- **Journey** offers five house courses, custom courses, optional locks, self-rated recall challenges and cosmetic rewards. Practice earns 10 XP and 2 coins per hymn per day. Independent recall adds 15 XP and 4 coins per hymn per day. A later successful recall on another day earns a one-time phrase bonus. A course milestone and a perfect challenge each pay once. Changing a rating alone cannot repeatedly award XP.
+- **Today → Lessons** supports file exchange. Create a lesson, select hymns with local media, add instructions, and optionally include notes. Save the JSON file and send it yourself. The student chooses **Open a file** to preview and import it. After recording a lesson hymn, the student saves a submission with a single selected take. The teacher opens the submission, adds timed comments and a mastery grade, then saves a feedback file. Open it in the same student library that submitted the take. Feedback comments refer to the student's recording. These exchanges work offline. They do not create online accounts.
+- **Reminders** in a browser can save a recurring calendar event. Import the .ics into your calendar once and check its alert settings. The Android app schedules reminders locally, subject to notification permission and system scheduling.
+
+## Project contents
+
+| Path | Purpose |
+| --- | --- |
+| Yared-local.py | Optional desktop launcher for direct archive downloads |
+| www/index.html | The same standalone page distributed separately |
+| www/sw.js and manifest.webmanifest | Offline web shell for a hosted copy |
+| google-sheets-sync/ | Optional two-way catalog sync and setup guide |
+| native-templates/ | Android playback controls, reminders, widget, file handling and sharing |
+| .github/workflows/ | Android debug APK build and GitHub Pages deployment |
+| Third-party-notices.txt | Licenses for bundled offline libraries |
+| TESTING.md | Tested workflows and checks for a physical device and a live Sheet |
+
+### Optional hosting and Android
+
+Preserve the hidden **.github** directory and put the contents of this archive at the repository root. Review existing repository changes and back up data before replacing files. The included workflows run on main or by manual dispatch. For Pages, select **GitHub Actions** as the Pages source. Only the www directory is published. A first online visit installs the web shell. Remote audio still needs connectivity until downloaded.
+
+**Build Android APK** generates the Android project with Capacitor, adds the supplied native files and builds a debug APK. The artifact is named **yared-hymn-tracker-apk**. This source archive contains no compiled APK or release signing key. A debug build from a different key may require a fresh installation. Always export first. The playback service forwards controls to the web player. Background playback depends on the WebView and device power settings.
+
+For optional Sheets sync, see **google-sheets-sync/SETUP.md**. The sync protocol remains compatible with 2.5. Redeploy the supplied script for its audio URL handling update.

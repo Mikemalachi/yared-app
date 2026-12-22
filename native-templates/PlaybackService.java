@@ -41,6 +41,21 @@ public class PlaybackService extends Service {
         listener = l;
     }
 
+    public static void removeControlListener(ControlListener old) {
+        if (listener == old) listener = null;
+    }
+
+    @Override
+    public void onDestroy() {
+        isPlaying = false;
+        modeActive = false;
+        statusText = "";
+        currentTitle = "Yared Hymn Tracker";
+        persistStateForWidget();
+        DueHymnsWidgetProvider.refreshAll(this);
+        super.onDestroy();
+    }
+
     private String currentTitle = "Yared Hymn Tracker";
     private String statusText = "";
     private boolean isPlaying = false;
@@ -83,6 +98,7 @@ public class PlaybackService extends Service {
                 // to promote to foreground; satisfy that, then stop cleanly
                 // rather than leaving a dangling service or crashing.
                 if (listener != null) {
+                    startForeground(NOTIF_ID, buildNotification());
                     listener.onControl(action);
                 } else {
                     startForeground(NOTIF_ID, buildNotification());

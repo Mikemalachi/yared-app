@@ -19,11 +19,11 @@ const CEL_HEADERS = ['celebration','imageLink','preview','updatedAt'];
 const FOLDER_NAME = 'Yared Hymn Tracker Lyrics';
 const HEADERS = ['id','title','folder','category','month','celebration','audioLink','status',
                  'length','practiceCount','lastPracticed','lyricImageLinks','lyricPreview',
-                 'updatedAt','deleted'];
+                 'updatedAt','deleted','dueAt'];
 const STATUS_LABELS = ['New','Needs Practice','Learning','Well Memorized'];
 const MONTHS = ['Meskerem','Tikimt','Hidar','Tahsas','Tir','Yekatit','Megabit','Miazia','Ginbot','Sene','Hamle','Nehase','Pagume'];
 // Columns the script maintains itself — editing them does not count as a sheet edit.
-const SYSTEM_COLS = ['id','lyricPreview','updatedAt','length','lastPracticed'];
+const SYSTEM_COLS = ['id','lyricPreview','updatedAt','length','lastPracticed','dueAt'];
 const TEXT_COLS = ['id','title','folder','category','celebration','length','audioLink'];
 
 /* ---------------- menu & setup ---------------- */
@@ -99,7 +99,7 @@ function showInfo(){
     '<div style="font-family:sans-serif;font-size:14px;line-height:1.45">' +
     '<p style="margin:0 0 6px"><b>1.</b> Web app URL (from Deploy &gt; Manage deployments, ends in <code>/exec</code>):</p>' +
     '<input id="url" style="width:100%;box-sizing:border-box;padding:7px;font-size:13px" placeholder="https://script.google.com/macros/s/.../exec" value="' + url.replace(/"/g,'') + '">' +
-    '<p style="margin:10px 0 4px"><b>2.</b> In the app: Home &rarr; Google Sheets sync &rarr; <b>Scan QR</b></p>' +
+    '<p style="margin:10px 0 4px"><b>2.</b> In the app: Settings &rarr; Google Sheets sync &rarr; <b>Scan QR</b></p>' +
     '<div id="qr" style="text-align:center;margin:8px 0;min-height:40px"></div>' +
     '<p id="hint" style="color:#a33;font-size:12.5px;margin:4px 0"></p>' +
     '<p style="margin:6px 0;font-size:12.5px;color:#555">Or type it in: secret key <code style="font-size:14px;color:#000">' + getSecret_() + '</code></p>' +
@@ -150,6 +150,11 @@ function onEdit(e){
       const title = String(row[map.title] || '').trim();
       if(!title) continue;
       if(!row[map.id]) sheet.getRange(start + i, map.id + 1).setValue(newId_());
+      if(map.dueAt!==undefined && map.status>=c0-1 && map.status<c0-1+nCols){
+        const days = [0,1,4,14][STATUS_LABELS.indexOf(str_(row[map.status]))] || 0;
+        const then = new Date(now); then.setDate(then.getDate()+days);
+        sheet.getRange(start+i,map.dueAt+1).setValue(days ? then.getTime() : 0);
+      }
       sheet.getRange(start + i, map.updatedAt + 1).setValue(now);
       setPreview_(sheet, map, start + i, String(row[map.lyricImageLinks] || ''));
     }
@@ -182,6 +187,7 @@ function doPost(e){
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try{
+    if(body.action==='read')return doGet({parameter:Object.assign({},body.params,{secret:body.secret})});
     if(body.action === 'upsert') return json_(upsert_(body.rows || []));
     if(body.action === 'uploadImage' || body.action === 'uploadAudio') return json_(uploadImage_(body));
     if(body.action === 'delete') return json_(markDeleted_(body.ids || []));
@@ -268,10 +274,11 @@ function writeTab_(tab){
     if(h === 'lyricPreview') return previewFormula_(splitLinks_(o.lyricImageLinks)[0]) || '';
     if(h === 'deleted') return o.deleted === true || String(o.deleted).toUpperCase() === 'TRUE';
     const v = o[h];
+    if(typeof v==='string' && v.startsWith('='))return "'"+v;
     return v === undefined || v === null ? '' : v;
   }));
-  sh.getRange(2, 1, n, headers.length).setValues(vals);
   if(map.deleted !== undefined) sh.getRange(2, map.deleted + 1, n, 1).insertCheckboxes();
+  sh.getRange(2, 1, n, headers.length).setValues(vals);
   if(map.updatedAt !== undefined) sh.getRange(2, map.updatedAt + 1, n, 1).setNumberFormat('yyyy-mm-dd hh:mm');
   if(map.lastPracticed !== undefined) sh.getRange(2, map.lastPracticed + 1, n, 1).setNumberFormat('yyyy-mm-dd hh:mm');
   if(map.lyricImageLinks !== undefined) sh.getRange(2, map.lyricImageLinks + 1, n, 1).setWrap(true);
@@ -307,7 +314,7 @@ function pull_(){
         status: str_(o.status),
         practiceCount: Number(o.practiceCount) || 0,
         length: str_(o.length),
-        lastPracticed: toMs_(o.lastPracticed),
+        lastPracticed: toMs_(o.lastPracticed),dueAt:toMs_(o.dueAt),
         lyricImageLinks: splitLinks_(o.lyricImageLinks),
         updatedAt: toMs_(o.updatedAt),
         deleted: o.deleted === true || String(o.deleted).toUpperCase() === 'TRUE'
@@ -317,7 +324,7 @@ function pull_(){
   });
   const first = SpreadsheetApp.getActive().getSheetByName(HOUSES[0]) || existingHymnTabs_()[0];
   const spreadsheetUrl = SpreadsheetApp.getActive().getUrl() + (first ? '#gid=' + first.getSheetId() : '');
-  return {ok:true, rows, spreadsheetUrl, celebrations:pullCel_()};
+  return {ok:true, version:25, rows, spreadsheetUrl, celebrations:pullCel_()};
 }
 
 // Rows carry house + folder; a hymn whose house changed moves to that house's tab.
@@ -336,6 +343,7 @@ function upsert_(rows){
     }
     let hit = where[r.id], o;
     if(hit){
+      if(r.baseVersion!==undefined && toMs_(hit.o.updatedAt)!==Number(r.baseVersion))throw Error('Sheet changed during sync. Run sync again.');
       o = hit.o; updated++;
       if(hit.name !== target){
         tabs[hit.name].rows = tabs[hit.name].rows.filter(x => x !== o);
@@ -351,9 +359,10 @@ function upsert_(rows){
       added++;
     }
     fields.forEach(f => { if(r[f] !== undefined) o[f] = r[f]; });
-    if(r.lastPracticed !== undefined) o.lastPracticed = r.lastPracticed ? new Date(r.lastPracticed) : '';
+    if(r.lastPracticed && +r.lastPracticed>=toMs_(o.lastPracticed)) o.lastPracticed=new Date(+r.lastPracticed);
+    if(r.dueAt!==undefined)o.dueAt=Number(r.dueAt)||0;
     if(r.lyricImageLinks !== undefined) o.lyricImageLinks = (r.lyricImageLinks || []).join('\n');
-    o.updatedAt = r.updatedAt ? new Date(r.updatedAt) : new Date();
+    o.updatedAt = new Date();
     tabs[target].dirty = true;
   });
   Object.keys(tabs).forEach(n => { if(tabs[n].dirty) writeTab_(tabs[n]); });
@@ -399,7 +408,7 @@ function uploadImage_(b){
     folder = it.hasNext() ? it.next() : folder.createFolder(name);
   });
   const file = folder.createFile(blob);
-  try{ file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }catch(e){ /* org policy may forbid; links still work for you */ }
+  if(b.linkAccess===true)try{ file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }catch(e){ /* org policy may forbid; links still work for you */ }
   return {ok:true, id:file.getId(), link:'https://drive.google.com/file/d/' + file.getId() + '/view'};
 }
 
@@ -428,7 +437,7 @@ function audio_(url){
     try{ blob = DriveApp.getFileById(id).getBlob(); }catch(e){ url = 'https://drive.google.com/uc?export=download&id=' + id; }
   }
   if(!blob){
-    const res = UrlFetchApp.fetch(url, {followRedirects:true, muteHttpExceptions:true});
+    const res = UrlFetchApp.fetch(url, {escaping:false, followRedirects:true, muteHttpExceptions:true, headers:{Accept:'audio/*, application/octet-stream, */*'}});
     if(res.getResponseCode() >= 400) return {ok:false, error:'The site answered HTTP ' + res.getResponseCode()};
     blob = res.getBlob();
   }

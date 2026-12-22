@@ -1,6 +1,6 @@
 {
   "name": "yared-hymn-tracker",
-  "version": "1.0.0",
+  "version": "2.6.0",
   "private": true,
   "description": "Yared Hymn Tracker - Capacitor Android wrapper",
   "dependencies": {

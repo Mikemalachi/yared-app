@@ -16,6 +16,12 @@ public class PlaybackNotificationPlugin extends Plugin implements PlaybackServic
         PlaybackService.setControlListener(this);
     }
 
+    @Override
+    protected void handleOnDestroy() {
+        PlaybackService.removeControlListener(this);
+        super.handleOnDestroy();
+    }
+
     @PluginMethod
     public void update(PluginCall call) {
         String title = call.getString("title", "Yared Hymn Tracker");
@@ -28,15 +34,19 @@ public class PlaybackNotificationPlugin extends Plugin implements PlaybackServic
         intent.putExtra(PlaybackService.EXTRA_PLAYING, playing);
         intent.putExtra(PlaybackService.EXTRA_MODE_ACTIVE, modeActive);
         intent.putExtra(PlaybackService.EXTRA_STATUS_TEXT, statusText);
-        ContextCompat.startForegroundService(getContext(), intent);
+        try {
+            ContextCompat.startForegroundService(getContext(), intent);
+        } catch (IllegalStateException | SecurityException ex) {
+            call.reject("Android did not allow a background playback notification", ex);
+            return;
+        }
         call.resolve();
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
         Intent intent = new Intent(getContext(), PlaybackService.class);
-        intent.setAction(PlaybackService.ACTION_STOP);
-        getContext().startService(intent);
+        getContext().stopService(intent);
         call.resolve();
     }
 

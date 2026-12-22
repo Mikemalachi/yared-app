@@ -39,7 +39,12 @@ public class UrlDownloaderPlugin extends Plugin {
                 int redirects = 0;
                 while (true) {
                     URL u = new URL(current);
+                    if (!"https".equalsIgnoreCase(u.getProtocol()) && !"http".equalsIgnoreCase(u.getProtocol()))
+                        throw new IOException("Only web audio links are supported");
+                    if (u.getUserInfo() != null) throw new IOException("Invalid audio URL");
                     conn = (HttpURLConnection) u.openConnection();
+                    conn.setRequestProperty("Accept", "audio/*, application/octet-stream, */*");
+                    conn.setRequestProperty("Accept-Encoding", "identity");
                     conn.setInstanceFollowRedirects(false); // follow manually so https->other-host redirects work
                     conn.setConnectTimeout(20000);
                     conn.setReadTimeout(60000);
@@ -52,11 +57,15 @@ public class UrlDownloaderPlugin extends Plugin {
                         current = new URL(u, loc).toString();
                         continue;
                     }
-                    if (code >= 400) throw new IOException("The site answered HTTP " + code);
+                    if (code != HttpURLConnection.HTTP_OK) throw new IOException("The site answered HTTP " + code);
                     break;
                 }
                 String type = conn.getContentType();
-                out = new File(getContext().getCacheDir(), "dl-" + System.currentTimeMillis() + ".bin");
+                long expected = conn.getContentLength();
+                if (expected > MAX_BYTES) throw new IOException("File is too large");
+                if (type != null && (type.startsWith("text/html") || type.contains("json")))
+                    throw new IOException("This link opens a page. Check the audio link.");
+                out = File.createTempFile("dl-", ".bin", getContext().getCacheDir());
                 long total = 0;
                 try (InputStream in = new BufferedInputStream(conn.getInputStream());
                      OutputStream os = new FileOutputStream(out)) {
@@ -68,6 +77,8 @@ public class UrlDownloaderPlugin extends Plugin {
                         if (total > MAX_BYTES) throw new IOException("File is too large");
                     }
                 }
+                if (total == 0 || (expected > 0 && total != expected))
+                    throw new IOException("Incomplete audio. Retry the download.");
                 JSObject ret = new JSObject();
                 ret.put("path", out.getAbsolutePath());
                 ret.put("mimeType", type == null ? "" : type);
@@ -86,8 +97,10 @@ public class UrlDownloaderPlugin extends Plugin {
     @PluginMethod
     public void remove(PluginCall call) {
         String p = call.getString("path");
-        if (p != null && p.startsWith(getContext().getCacheDir().getAbsolutePath())) {
-            new File(p).delete();
+        if (p != null) {
+            File file = new File(p);
+            if (getContext().getCacheDir().equals(file.getParentFile()) &&
+                file.getName().startsWith("dl-") && file.getName().endsWith(".bin")) file.delete();
         }
         call.resolve();
     }

@@ -56,9 +56,35 @@ public class ReminderPlugin extends Plugin {
         prefs.edit()
             .putInt("dueCount", count)
             .putString("dueTitles", titlesJson)
+            .putString("dueSchedule", call.getArray("schedule") == null ? null : call.getArray("schedule").toString())
             .apply();
         DueHymnsWidgetProvider.refreshAll(context);
         call.resolve();
+    }
+
+    static String refreshDue(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PlaybackService.PREFS_NAME, Context.MODE_PRIVATE);
+        String raw = prefs.getString("dueSchedule", null);
+        if (raw == null) return "";
+        try {
+            org.json.JSONArray list = new org.json.JSONArray(raw);
+            org.json.JSONArray due = new org.json.JSONArray();
+            final long now = System.currentTimeMillis();
+            int count = 0;
+            for (int i = 0; i < list.length(); ++i) {
+                org.json.JSONObject item = list.optJSONObject(i);
+                if (item != null && item.optLong("due", 0) <= now) {
+                    ++count;
+                    if (due.length() < 3) due.put(item.optString("title", ""));
+                }
+            }
+            prefs.edit().putInt("dueCount", count).putString("dueTitles", due.toString()).apply();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (int i = 0; i < due.length(); ++i) names.add(due.optString(i, ""));
+            return android.text.TextUtils.join(" · ", names);
+        } catch (org.json.JSONException ignored) {
+            return "";
+        }
     }
 
     /* Uses inexact repeating rather than exact alarms — no special
@@ -73,6 +99,7 @@ public class ReminderPlugin extends Plugin {
         cal.set(Calendar.HOUR_OF_DAY, hour);
         cal.set(Calendar.MINUTE, minute);
         cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
         if (cal.getTimeInMillis() <= System.currentTimeMillis()) {
             cal.add(Calendar.DAY_OF_YEAR, 1);
         }

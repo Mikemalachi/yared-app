@@ -28,7 +28,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Saves audio files into Music/Yared music/<month>/<celebration>[/<subfolder>]/<title>.<ext>
+ * Saves audio into Music/Yared music and documents into Download/Yared music, preserving library folders.
  * On Android 10+ this uses the MediaStore API (scoped storage — no special
  * permission needed, since the app owns whatever it inserts). On Android 9
  * and below it needs WRITE_EXTERNAL_STORAGE, requested at runtime.
@@ -121,6 +121,14 @@ public class AudioFileSaverPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void abortChunked(PluginCall call) {
+        File f;
+        synchronized (pending) { f = pending.remove(call.getString("token")); }
+        if (f != null) f.delete();
+        call.resolve();
+    }
+
+    @PluginMethod
     public void finishChunked(PluginCall call) {
         String token = call.getString("token");
         String filename = call.getString("filename");
@@ -142,48 +150,75 @@ public class AudioFileSaverPlugin extends Plugin {
         }
     }
 
-    /** Writes into Music/Yared music/...; if Android refuses the file as music, falls back to Download/Yared music/... */
+    private static boolean validSegment(String s) {
+        return s != null && !s.isEmpty() && !s.equals(".") && !s.equals("..")
+            && !s.contains("/") && !s.contains("\\") && s.indexOf(0) < 0;
+    }
+
     private String writeToMusic(InputStream in, String filename, String subPath, String mimeType) throws Exception {
+        if (!validSegment(filename)) throw new Exception("Invalid file name");
+        if (subPath != null && !subPath.isEmpty()) {
+            for (String part : subPath.split("/", -1))
+                if (!validSegment(part)) throw new Exception("Invalid folder");
+        }
         String relativeDir = ROOT_FOLDER + (subPath == null || subPath.isEmpty() ? "" : "/" + subPath);
         String mime = mimeType == null ? "audio/mpeg" : mimeType.split(";")[0].trim();
-        if (!mime.startsWith("audio/")) mime = "audio/mpeg";
-
+        boolean music = mime.startsWith("audio/");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Uri uri = null;
             String where = "Music/" + relativeDir;
-            try {
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Audio.Media.DISPLAY_NAME, filename);
-                values.put(MediaStore.Audio.Media.MIME_TYPE, mime);
-                values.put(MediaStore.Audio.Media.RELATIVE_PATH, where);
-                uri = getContext().getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
-            } catch (Exception ignored) { uri = null; }
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            if (music) {
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, where);
+                try {
+                    uri = getContext().getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
+                } catch (Exception ignored) { uri = null; }
+            }
             if (uri == null) {
                 where = "Download/" + relativeDir;
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
-                values.put(MediaStore.Downloads.MIME_TYPE, mime);
-                values.put(MediaStore.Downloads.RELATIVE_PATH, where);
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, where);
                 uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
             }
             if (uri == null) throw new Exception("Could not create the file entry");
-            try (OutputStream os = getContext().getContentResolver().openOutputStream(uri)) {
-                if (os == null) throw new Exception("Could not open the file for writing");
-                copy(in, os);
+            try {
+                try (OutputStream os = getContext().getContentResolver().openOutputStream(uri)) {
+                    if (os == null) throw new Exception("Could not open the file for writing");
+                    copy(in, os);
+                }
+                values.clear();
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                if (getContext().getContentResolver().update(uri, values, null, null) < 1)
+                    throw new Exception("Could not finish saving");
+            } catch (Exception err) {
+                try { getContext().getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+                throw err;
             }
             return where + "/" + filename;
         }
-
-        if (ActivityCompat.checkSelfPermission(getContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+        if (ActivityCompat.checkSelfPermission(getContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             throw new Exception("Storage permission not granted");
-        }
-        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), relativeDir);
-        if (!dir.exists()) dir.mkdirs();
+        String base = music ? Environment.DIRECTORY_MUSIC : Environment.DIRECTORY_DOWNLOADS;
+        File dir = new File(Environment.getExternalStoragePublicDirectory(base), relativeDir);
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("Cannot create folder");
         File outFile = new File(dir, filename);
+        int dot = filename.lastIndexOf('.');
+        String stem = dot > 0 ? filename.substring(0, dot) : filename;
+        String suffix = dot > 0 ? filename.substring(dot) : "";
+        int index = 1;
+        while (!outFile.createNewFile()) {
+            if (++index > 9999) throw new Exception("Too many duplicate names");
+            outFile = new File(dir, stem + " (" + index + ")" + suffix);
+        }
         try (FileOutputStream fos = new FileOutputStream(outFile)) {
             copy(in, fos);
+        } catch (Exception e) {
+            outFile.delete();
+            throw e;
         }
-        return "Music/" + relativeDir + "/" + filename;
+        return base + "/" + relativeDir + "/" + outFile.getName();
     }
 
     private static void copy(InputStream in, OutputStream out) throws Exception {

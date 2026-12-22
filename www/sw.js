@@ -1,30 +1,31 @@
-/* Offline support for the web version (GitHub Pages). Not used inside the Android app.
-   The page itself is fetched network-first so a new version shows up as soon as you're
-   online; icons/manifest are served from cache. Audio, Google Sheets sync and anything
-   on another site go straight to the network untouched. */
-const CACHE = 'yared-web-v1';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
-
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
-});
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-    .then(() => self.clients.claim()));
-});
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
-    e.respondWith(fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put('./index.html', copy));
-      return res;
-    }).catch(() => caches.match('./index.html').then((r) => r || caches.match('./'))));
-    return;
+// Yared 2.6 caches only this installation's shell. Audio stays in IndexedDB.
+const PREFIX='yared-web-'+self.registration.scope+'-';
+const CACHE=PREFIX+'2.6.0';
+const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png'];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE)await caches.delete(key);
+ await self.clients.claim();
+})()));
+self.addEventListener('fetch',e=>{
+ const r=e.request;
+ if(r.method!=='GET'||!r.url.startsWith(self.registration.scope))return;
+ const url=new URL(r.url);url.hash=url.search='';
+ const path=CORE.find(p=>new URL(p,self.registration.scope).href===url.href);
+ if(!path)return;
+ e.respondWith((async()=>{
+  const c=await caches.open(CACHE);
+  if(path==='./'||path==='./index.html'){
+   let res;
+   try{
+    res=await fetch(r);
+    if(res.ok&&/text\/html/i.test(res.headers.get('content-type')||'')){
+     await c.put('./index.html',res.clone()).catch(()=>{});
+     return res;
+    }
+   }catch{}
+   return await c.match('./index.html')||await c.match('./')||res||Response.error();
   }
-  e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+  return await c.match(path)||fetch(r);
+ })())
 });
