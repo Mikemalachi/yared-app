@@ -1,6 +1,16 @@
-# Yared 2.6 checks
+# Yared 2.7 checks
 
-## Release checks
+## Version 2.7 checks
+
+| Feature | Observed behavior in Chromium |
+| --- | --- |
+| Inline downloads | A controlled two-file stream showed 25% for a known length and a running byte count for an unknown length. The next title showed its waiting state. Hiding, rejoining and reopening kept two fetches for two files. No download dialog opened. |
+| Playback | During an audio refresh, the meter appeared under the lyric area and beneath the title in the mini player. A simulated native progress source ignored unrelated transfer IDs and removed its listener and cache file. |
+| Growth | An earlier mastered house counted on reload. A custom course, missed challenge and repeat pass added no stages. Passing the remaining houses in a test library produced the graduation scene and kept መሪጌታ after a second reload. One complete self-graded recall challenge was also exercised through the player. |
+| Village and trail | Checked the five themes at widths of 320, 390, 760 and 1280 pixels. A 16-hymn trial covered locked nodes, the find button, drawing additional map sections, walking past completed hymns and reduced motion. |
+| Packaging | Tested a standalone file in an offline browser. Checked the Pages and Android workflow syntax. The Pages workflow is unchanged from the corrected 2.6 package. |
+
+## Other release checks
 
 | Area | Result |
 | --- | --- |

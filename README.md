@@ -1,6 +1,24 @@
-# Yared Hymn Tracker 2.6.0
+# Yared Hymn Tracker 2.7.0
 
 Open **www/index.html** directly in a browser for a self-contained trial. The file includes the player, practice tools, PDF reader, OCR model, and a short instrumental exercise. No local web server, account or GitHub upload is needed to practice with local files.
+
+## From child learner to መሪጌታ
+
+Open **Journey** to see the village. Tap **My path** beneath it to preview the six stages. To try the trail before adding your music, open the instrumental sample on **Today**, then choose **Journey → ዜማ ቤት → Create course**.
+
+1. Tap any house, select the hymns to study and create the course. The learner stands beside your next hymn. **Find hymn** jumps to it on a longer trail.
+2. Practice and rate each hymn. The goal above the map shows the rating that counts as covered. When every hymn is covered, choose **Recall challenge** and recall each phrase without hints.
+3. A perfect challenge in a new house moves the learner one stage up the path. Each house counts once, in any order. The fifth earns መሪጌታ and a graduation scene. Earlier house achievements count. Retakes and custom courses keep their own rewards.
+
+The art is drawn on the device. Theme changes, uploaded map pictures, course locks and the option to turn game mode off are still available. Your device’s reduced motion setting pauses decorative animation and skips walking transitions.
+
+## Watching a transfer
+
+**Downloads** opens inside **Library**. The percentage sits under the current hymn. Other hymns wait in the order you selected or pasted them. Tap **Hide** and keep using the app, then tap **Downloading…** to return. Keep the page open while a batch runs. To stop, choose **Stop after this hymn**.
+
+When the source gives a file size, the number is based on the bytes received. If the size is unavailable, Yared shows the amount received until the transfer finishes. A completed offline save shows 100%. Loading during playback measures the buffered part of the recording. A browser download started from an external audio link has its own progress in the browser.
+
+Before switching files or devices, export your backup from the old copy. Browsers may give a new HTML file a separate local library. If it opens empty, restore the backup there.
 
 ## Download hymns and save folders
 
@@ -87,4 +105,4 @@ Preserve the hidden **.github** directory and put the contents of this archive a
 
 **Build Android APK** generates the Android project with Capacitor, adds the supplied native files and builds a debug APK. The artifact is named **yared-hymn-tracker-apk**. This source archive contains no compiled APK or release signing key. A debug build from a different key may require a fresh installation. Always export first. The playback service forwards controls to the web player. Background playback depends on the WebView and device power settings.
 
-For optional Sheets sync, see **google-sheets-sync/SETUP.md**. The sync protocol remains compatible with 2.5. Redeploy the supplied script for its audio URL handling update.
+For optional Sheets sync, see **google-sheets-sync/SETUP.md**. The sync protocol remains compatible with 2.5 and 2.6. A working 2.6 script can stay in place.

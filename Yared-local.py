@@ -68,7 +68,7 @@ class Yared(BaseHTTPRequestHandler):
         streaming = False
         try:
             url = check_url(parse_qs(urlsplit(self.path).query)['url'][0])
-            request = Request(url, headers={'User-Agent': 'YaredHymnTracker/2.6',
+            request = Request(url, headers={'User-Agent': 'YaredHymnTracker/2.7',
                                             'Accept': 'audio/*,application/octet-stream'})
             with build_opener(ArchiveRedirect()).open(request, timeout=75) as res:
                 size = int(res.headers.get('Content-Length', 0))

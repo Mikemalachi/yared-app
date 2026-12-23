@@ -30,6 +30,7 @@ public class UrlDownloaderPlugin extends Plugin {
     @PluginMethod
     public void download(PluginCall call) {
         final String startUrl = call.getString("url");
+        final String transferId = call.getString("transferId");
         if (startUrl == null || startUrl.isEmpty()) { call.reject("No url"); return; }
         new Thread(() -> {
             HttpURLConnection conn = null;
@@ -66,7 +67,7 @@ public class UrlDownloaderPlugin extends Plugin {
                 if (type != null && (type.startsWith("text/html") || type.contains("json")))
                     throw new IOException("This link opens a page. Check the audio link.");
                 out = File.createTempFile("dl-", ".bin", getContext().getCacheDir());
-                long total = 0;
+                long total = 0, lastEvent = 0;
                 try (InputStream in = new BufferedInputStream(conn.getInputStream());
                      OutputStream os = new FileOutputStream(out)) {
                     byte[] buf = new byte[65536];
@@ -74,6 +75,15 @@ public class UrlDownloaderPlugin extends Plugin {
                     while ((n = in.read(buf)) != -1) {
                         os.write(buf, 0, n);
                         total += n;
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        if (transferId != null && (now - lastEvent >= 160 || total == expected)) {
+                            lastEvent = now;
+                            JSObject progress = new JSObject();
+                            progress.put("transferId", transferId);
+                            progress.put("loaded", total);
+                            progress.put("total", Math.max(0L,expected));
+                            notifyListeners("progress", progress);
+                        }
                         if (total > MAX_BYTES) throw new IOException("File is too large");
                     }
                 }
