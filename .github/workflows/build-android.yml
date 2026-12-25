@@ -35,7 +35,7 @@ jobs:
       - name: Add Android platform
         run: |
           npx cap add android
-          sed -i -E 's/versionCode [0-9]+/versionCode 20701/;s/versionName "[^"]+"/versionName "2.7.1"/' android/app/build.gradle
+          sed -i -E 's/versionCode [0-9]+/versionCode 20702/;s/versionName "[^"]+"/versionName "2.7.2"/' android/app/build.gradle
 
       - name: Sync web assets into native project
         run: npx cap sync android

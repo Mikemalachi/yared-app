@@ -4,11 +4,11 @@ Open **www/index.html** directly in a browser for a self-contained trial. The fi
 
 ## From child learner to መሪጌታ
 
-Open **Journey** to see the village. Tap **My path** beneath it to preview the six stages. To try the trail before adding your music, open the instrumental sample on **Today**, then choose **Journey → ዜማ ቤት → Create course**.
+Open **Journey** to see the village. Tap **My path** beneath it to preview the stages for the selected game. To try the trail before adding your music, open the instrumental sample on **Today**, then choose **Journey → ዜማ ቤት → Create course**.
 
 1. Tap any house, select the hymns to study and create the course. The learner stands beside your next hymn. **Find hymn** jumps to it on a longer trail.
 2. Practice and rate each hymn. The goal above the map shows the rating that counts as covered. When every hymn is covered, choose **Recall challenge** and recall each phrase without hints.
-3. A perfect challenge in a new house moves the learner one stage up the path. Each house counts once, in any order. The fifth earns መሪጌታ and a graduation scene. Earlier house achievements count. Retakes and custom courses keep their own rewards.
+3. Each covered hymn counts as one level. On a three-level trail the learner progresses from Kolo Temari to Chant Student, Chant Leader and finally Merigeta. House mastery and the recall challenge are separate from growth. Shared hymns use their existing practice records.
 
 The art is drawn on the device. Theme changes, uploaded map pictures, course locks and the option to turn game mode off are still available. Your device’s reduced motion setting pauses decorative animation and skips walking transitions.
 
