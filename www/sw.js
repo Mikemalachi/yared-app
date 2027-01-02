@@ -1,6 +1,6 @@
-// Yared 2.8 caches only this installation's shell. Audio stays in IndexedDB.
+// Yared 2.8.1 caches only this installation's shell. Audio stays in IndexedDB.
 const PREFIX='yared-web-'+self.registration.scope+'-';
-const CACHE=PREFIX+'2.8.0';
+const CACHE=PREFIX+'2.8.1';
 const CORE=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

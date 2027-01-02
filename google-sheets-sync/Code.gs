@@ -1,10 +1,12 @@
 /**
  * Yared Hymn Tracker — Google Sheets two-way sync
  * ------------------------------------------------
- * Paste this whole file into Extensions > Apps Script of your Google Sheet,
- * run "setup" once, then Deploy > New deployment > Web app
- * (Execute as: Me, Who has access: Anyone). Put the Web app URL and the
- * secret (menu: Yared Sync > Show app connection info) into the app.
+ * Yared 2.8.1, sync format 25. Compatible with the existing 2.8 app.
+ * For an existing Sheet, replace the old Yared Code.gs in the same project.
+ * Save, select repairSync and run it once. Approve any necessary access.
+ * Deploy → Manage deployments → edit the current web app → New version → Deploy.
+ * Keep your current /exec address and key. No reset or data import is needed.
+ * Only for a NEW Sheet, run setup and deploy a new web app.
  *
  * Columns can be reordered or added to — the script finds them by header name.
  * To delete a hymn from the sheet side, tick its "deleted" box (don't delete
@@ -30,14 +32,16 @@ const TEXT_COLS = ['id','title','folder','category','celebration','length','audi
 
 function onOpen(){
   SpreadsheetApp.getUi().createMenu('Yared Sync')
-    .addItem('Set up / repair sheet', 'setup')
+    .addItem('Connect this Sheet to sync', 'repairSync')
+    .addItem('Set up / repair layout', 'setup')
     .addItem('Show app connection info', 'showInfo')
     .addItem('Refresh lyric previews', 'refreshPreviews')
     .addToUi();
 }
 
 function setup(){
-  const ss = SpreadsheetApp.getActive();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  bindYaredSheet_(ss);
   // one tab per house, then Unsorted, then Celebrations — in that order
   const order = HOUSES.concat([UNSORTED]);
   order.forEach((name, i) => {
@@ -163,42 +167,98 @@ function onEdit(e){
 
 /* ---------------- web app endpoints ---------------- */
 
-function doGet(e){
-  const p = (e && e.parameter) || {};
-  if(p.secret !== getSecret_()) return json_({ok:false, error:'Wrong secret key'});
-  try{
-    if(p.action === 'ping'){
-      const ss = SpreadsheetApp.getActive();
-      let n = 0;
-      existingHymnTabs_().forEach(sh => { n += Math.max(0, sh.getLastRow() - 1); });
-      return json_({ok:true, spreadsheet:ss.getName(), tabs:HOUSES.concat([UNSORTED]), url:ss.getUrl() + '#gid=' + getTab_(HOUSES[0]).getSheetId(), hymnRows:n});
-    }
-    if(p.action === 'pull') return json_(pull_());
-    if(p.action === 'image') return json_(image_(p.id, p.url));
-    if(p.action === 'audio') return json_(audio_(p.url));
-    return json_({ok:false, error:'Unknown action'});
-  }catch(err){ return json_({ok:false, error:String(err && err.message || err)}); }
+
+const YARED_BUILD_ = '2.8.1';
+const YARED_PROTOCOL_ = 25;
+const READS_ = ['ping','pull','image','audio'];
+
+// Run this in the bound editor for an existing Sheet. Keep the key, URL and all rows.
+function repairSync(){
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if(!ss)throw Error('Open the original Sheet and use Extensions → Apps Script to run repairSync.');
+  const props = PropertiesService.getScriptProperties();
+  if(!props.getProperty('SECRET'))throw Error('No Yared key in this project. Check that you opened the original Sheet. For a brand new Sheet run setup.');
+  bindYaredSheet_(ss);
+  console.log('Yared now uses '+ss.getName()+'. Update the existing web app deployment to a new version.');
 }
 
-function doPost(e){
-  let body = {};
-  try{ body = JSON.parse(e.postData.contents); }catch(err){ return json_({ok:false, error:'Bad request'}); }
-  if(body.secret !== getSecret_()) return json_({ok:false, error:'Wrong secret key'});
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+let boundYaredSheet_ = null;
+function bindYaredSheet_(ss){
+  if(!ss)throw Error('Run this function from the Sheet’s Apps Script editor.');
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('YARED_SPREADSHEET_ID',ss.getId());
+  boundYaredSheet_=ss;
+}
+function yaredSheet_(){
+  if(boundYaredSheet_)return boundYaredSheet_;
+  const id=PropertiesService.getScriptProperties().getProperty('YARED_SPREADSHEET_ID');
+  if(id){
+    try{boundYaredSheet_=SpreadsheetApp.openById(id)}
+    catch(err){throw Error('Cannot open the linked Sheet. Run repairSync in its Apps Script editor and authorize access.')}
+  }else{
+    try{boundYaredSheet_=SpreadsheetApp.getActiveSpreadsheet()}catch(err){}
+  }
+  if(!boundYaredSheet_)throw Error('Run repairSync once in the original Sheet’s Apps Script editor, then retry.');
+  return boundYaredSheet_;
+}
+
+function readYared_(p){
+  if(p.action==='ping'){
+    const ss=yaredSheet_(), sheets=existingHymnTabs_();
+    const count=sheets.reduce((n,sh)=>n+Math.max(0,sh.getLastRow()-1),0);
+    const url=ss.getUrl()+(sheets.length?'#gid='+sheets[0].getSheetId():'');
+    return {ok:true,app:'Yared',build:YARED_BUILD_,version:YARED_PROTOCOL_,spreadsheet:ss.getName(),
+      tabs:sheets.map(sh=>sh.getName()),url,hymnRows:count};
+  }
+  if(p.action==='pull')return pull_();
+  if(p.action==='image')return image_(p.id,p.url);
+  if(p.action==='audio')return audio_(p.url);
+  return unsupportedYared_();
+}
+function unsupportedYared_(){
+  return {ok:false,code:'UNSUPPORTED_ACTION',build:YARED_BUILD_,error:'Unsupported Yared request. Check the app and its web app deployment.'};
+}
+function handleYared_(body,readOnly){
+  if(!body||typeof body!=='object'||Array.isArray(body))return {ok:false,error:'Invalid Yared request.'};
+  const secret=PropertiesService.getScriptProperties().getProperty('SECRET');
+  if(!secret)return {ok:false,code:'SETUP_REQUIRED',error:'Check the original Apps Script project. Run setup for a new Sheet.'};
+  if(body.secret!==secret)return {ok:false,code:'WRONG_SECRET',error:'Wrong secret key'};
+  // Old clients use GET. Current clients use a POST with a nested read command.
+  // Only the outer request can select a write action or supply credentials.
+  const nested=body.action==='read';
+  const read=readOnly||nested||READS_.includes(body.action);
+  const request=nested?body.params:body;
+  if(read&&(!request||!READS_.includes(request.action)))return unsupportedYared_();
+  if(!read&&!['upsert','uploadImage','uploadAudio','delete','celebrations'].includes(body.action))return unsupportedYared_();
+  if(read&&request.action!=='pull')return readYared_(request);
+  // A pull can fill in a missing ID, so serialize it alongside updates.
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(30000))return {ok:false,code:'BUSY',error:'Another sync is running. Try again shortly.'};
   try{
-    if(body.action==='read')return doGet({parameter:Object.assign({},body.params,{secret:body.secret})});
-    if(body.action === 'upsert') return json_(upsert_(body.rows || []));
-    if(body.action === 'uploadImage' || body.action === 'uploadAudio') return json_(uploadImage_(body));
-    if(body.action === 'delete') return json_(markDeleted_(body.ids || []));
-    if(body.action === 'celebrations') return json_(upsertCel_(body.rows || []));
-    return json_({ok:false, error:'Unknown action'});
-  }catch(err){
-    return json_({ok:false, error:String(err && err.message || err)});
+    if(read)return readYared_(request);
+    if(body.action==='uploadImage'||body.action==='uploadAudio')return uploadImage_(body);
+    if(body.action==='delete'&&Array.isArray(body.ids))return markDeleted_(body.ids);
+    if(body.action==='upsert'&&Array.isArray(body.rows))return upsert_(body.rows);
+    if(body.action==='celebrations'&&Array.isArray(body.rows))return upsertCel_(body.rows);
+    return {ok:false,error:'Missing rows or IDs. Check the Yared app version.'};
   }finally{
-    lock.releaseLock();
+    try{SpreadsheetApp.flush()}finally{lock.releaseLock()}
   }
 }
+function yaredReply_(body,readOnly){
+  try{return json_(handleYared_(body,readOnly))}
+  catch(err){return json_({ok:false,error:String(err&&err.message||err)})}
+}
+function doGet(e){
+  return yaredReply_((e&&e.parameter)||{},true);
+}
+function doPost(e){
+  let body;
+  try{body=JSON.parse(e.postData.contents)}
+  catch(err){return json_({ok:false,error:'Bad request'})}
+  return yaredReply_(body,false);
+}
+
 
 /* ---------------- hymn tabs (one per house + Unsorted) ---------------- */
 
@@ -208,7 +268,7 @@ function tabForHouse_(house){ return HOUSES.indexOf(house) > -1 ? house : UNSORT
 
 // Returns the tab, creating it (with headers) if needed; adds any missing columns at the end.
 function getTab_(name){
-  const ss = SpreadsheetApp.getActive();
+  const ss = yaredSheet_();
   let sh = ss.getSheetByName(name);
   if(!sh && name === UNSORTED){
     const legacy = ss.getSheetByName(LEGACY_SHEET);
@@ -228,7 +288,7 @@ function getTab_(name){
   return sh;
 }
 function existingHymnTabs_(){
-  const ss = SpreadsheetApp.getActive();
+  const ss = yaredSheet_();
   return HOUSES.concat([UNSORTED, LEGACY_SHEET]).map(n => ss.getSheetByName(n)).filter(Boolean);
 }
 
@@ -322,9 +382,9 @@ function pull_(){
     });
     if(tab.dirty) writeTab_(tab);
   });
-  const first = SpreadsheetApp.getActive().getSheetByName(HOUSES[0]) || existingHymnTabs_()[0];
-  const spreadsheetUrl = SpreadsheetApp.getActive().getUrl() + (first ? '#gid=' + first.getSheetId() : '');
-  return {ok:true, version:25, rows, spreadsheetUrl, celebrations:pullCel_()};
+  const first = yaredSheet_().getSheetByName(HOUSES[0]) || existingHymnTabs_()[0];
+  const spreadsheetUrl = yaredSheet_().getUrl() + (first ? '#gid=' + first.getSheetId() : '');
+  return {ok:true, version:YARED_PROTOCOL_, build:YARED_BUILD_, rows, spreadsheetUrl, celebrations:pullCel_()};
 }
 
 // Rows carry house + folder; a hymn whose house changed moves to that house's tab.
@@ -454,7 +514,7 @@ function audio_(url){
 // A blank imageLink with a newer updatedAt means the picture was removed.
 
 function getCelSheet_(){
-  const ss = SpreadsheetApp.getActive();
+  const ss = yaredSheet_();
   let sh = ss.getSheetByName(CEL_SHEET_NAME);
   if(!sh){
     sh = ss.insertSheet(CEL_SHEET_NAME);

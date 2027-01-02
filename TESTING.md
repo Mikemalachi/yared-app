@@ -1,4 +1,13 @@
-# Yared 2.8 checks
+# Yared 2.8.1 checks
+
+## Google Sheets compatibility
+
+The tests ran the actual client and server scripts in a local browser and JavaScript runtime. The spreadsheet, script properties, locks and network replies were simulated. No live Google account, deployment or personal data was used.
+
+- Reproduced “Sync failed: Unknown action” with the 2.8 HTML and the original pre-2.5 endpoint. The unchanged 2.8 HTML synced a test hymn after the script repair. Running repairSync retained the key and URL and made no row edits.
+- Verified the new connection check, compatibility with the 2.5, 2.6 and 2.8 scripts, handling of an unsupported read, malformed results, a wrong key, a sign-in page and a network error. The test button sent no hymn data.
+- Exercised a rejected write and a manual retry, then a second sync with no changes. Checked revision conflicts, delete flags, spreadsheet access without an active editor, and script download from Settings.
+- For a live check, follow **google-sheets-sync/SETUP.md**. Confirm the selected web app is running the new version, then use a disposable Sheet to test a round trip on two devices.
 
 ## Version 2.8 checks
 

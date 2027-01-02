@@ -1,16 +1,23 @@
-# Optional Google Sheets sync for Yared 2.8
+# Google Sheets sync for Yared 2.8.1
 
-Skip this setup for a local HTML trial. A personal backup is the way to move courses, voice recordings, precise lyric timings, practice history and rewards.
+## Fix “Unknown action” on an existing Sheet
 
-Version 2.8 supports the 2.5 and 2.6 sync formats. If you already deployed the 2.6 script, keep using that deployment. When upgrading an older script, use the included Code.gs to preserve encoded audio links.
+Keep using your installed 2.8 app. Update the web app behind its existing address. A new APK or GitHub upload alone cannot change which code is running in your Google account.
 
-## Upgrade an existing Sheet
+1. Open the original Google Sheet on a computer. Choose **Extensions → Apps Script**. Keep a copy of any custom code before replacing it.
+2. Replace the complete Yared script in **Code.gs** with the one in **google-sheets-sync**. Use the same project. Avoid leaving a second copy of the old Yared functions. Save.
+3. In the function list, select **repairSync** and click **Run**. Review the requested access. This links the web app to the bound spreadsheet by ID. It leaves your rows, existing secret and deployment address unchanged. If there is no Yared key, check that you opened the right project.
+4. Choose **Deploy → Manage deployments**, select the web app whose URL matches your existing connection, click the pencil, choose **New version** and click **Deploy**. Saving the script alone leaves the previous deployment active.
+5. In **Settings → Google Sheets sync**, tap **Test connection** if available. Confirm the Sheet name, then tap **Sync now**. In 2.8 go straight to **Sync now**. Keep the key and the connection QR private.
 
-1. Save a personal backup in Yared and make a copy of the Sheet and any custom script changes.
-2. In the original spreadsheet, go to **Extensions → Apps Script**. Replace the Yared script with the supplied **Code.gs** and save.
-3. Run **setup** once, reviewing the requested permissions. The script adds missing columns including dueAt, formats and sorts the hymn tabs, and keeps existing IDs.
-4. Choose **Deploy → Manage deployments**, edit the deployment, choose **New version**, and deploy. Use the deployment URL ending in /exec. Keep the same URL and secret for devices already connected.
-5. Update each device to 2.8. In **Settings → Google Sheets sync** start with **Sync now** and check the result before enabling automatic sync. Old clients should stay disconnected.
+### Reading the result
+
+- **Still seeing “Unknown action”** — Check that you updated the deployment ID from the URL saved in Yared. Look for another project file defining an old doPost function. The updated script answers both the current read request and earlier read formats.
+- **Check the key** — In the original Sheet, open **Yared Sync → Show app connection info** and compare the key privately. If the menu is missing, reload the Sheet.
+- **Run repairSync** — Run it from the original Sheet’s script editor while signed in with the account that owns the deployment. The web app needs the saved spreadsheet ID when there is no active Sheet.
+- **Incorrect Sheet name** — Check **Connection** before syncing. Use the web app URL ending in **/exec**. A spreadsheet link and a script editor link serve different purposes.
+
+Version 2.8.1 keeps sync format 25. Existing working 2.5 through 2.8 deployments can stay in place. The current client sends credentials only in request bodies. It can retry an explicitly unsupported read with a different POST format. It never automatically resends a write in response to an error. An incompatible deployment pauses automatic attempts until you check the connection or sync manually.
 
 ## First setup
 
@@ -19,7 +26,7 @@ Version 2.8 supports the 2.5 and 2.6 sync formats. If you already deployed the 2
 3. Choose **Deploy → New deployment → Web app**. The current client uses **Execute as me** and **Anyone** access to the endpoint, plus a separate app secret. Only use this option if appropriate for your account and content. If public endpoints are disallowed, use offline backups and lesson files instead.
 4. In the Sheet, use **Yared Sync → Show app connection info**. Paste the /exec URL to display a QR code.
 5. In **Settings → Google Sheets sync**, scan that code or use **Connection** to enter the URL and secret manually. The QR includes credentials. Keep the QR, code and key private. Share classroom files separately.
-6. Run a small test before adding a large library. Confirm image and audio access from another connected device. The app checks for the compatible version 25 response before sending changes.
+6. Use **Test connection** and confirm the Sheet name. Run a small sync before adding a large library. Confirm image and audio access from another connected device. The app checks for the compatible version 25 response before sending changes.
 
 ## What moves
 

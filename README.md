@@ -1,6 +1,10 @@
-# Yared Hymn Tracker 2.8.0
+# Yared Hymn Tracker 2.8.1
 
 Open **www/index.html** directly in a browser for a self-contained trial. The file includes the player, practice tools, PDF reader, OCR model, and a short instrumental exercise. No local web server, account or GitHub upload is needed to practice with local files.
+
+## Repair an existing Google Sheets connection
+
+If sync reports “Unknown action”, follow the existing Sheet instructions in **google-sheets-sync/SETUP.md**. The replacement script also works with the installed 2.8 app. In 2.8.1, open **Settings → Google Sheets sync → Test connection** to check the name of the Sheet without sending your hymns. **Sync help & script update** lets you copy or save the same script.
 
 ## Pause and continue a lesson
 
@@ -135,4 +139,4 @@ Preserve the hidden **.github** directory and put the contents of this archive a
 
 **Build Android APK** generates the Android project with Capacitor, adds the supplied native files and builds a debug APK. The artifact is named **yared-hymn-tracker-apk**. This source archive contains no compiled APK or release signing key. A debug build from a different key may require a fresh installation. Always export first. Teacher and Continuous use the native playback service. Ordinary playback still uses the web player.
 
-For optional Sheets sync, see **google-sheets-sync/SETUP.md**. The sync protocol remains compatible with 2.5 and 2.6. A working 2.6 script can stay in place.
+For optional Sheets sync, see **google-sheets-sync/SETUP.md**. The client continues to use sync format 25.
