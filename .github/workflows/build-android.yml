@@ -35,7 +35,7 @@ jobs:
       - name: Add Android platform
         run: |
           npx cap add android
-          sed -i -E 's/versionCode [0-9]+/versionCode 20702/;s/versionName "[^"]+"/versionName "2.7.2"/' android/app/build.gradle
+          sed -i -E 's/versionCode [0-9]+/versionCode 20800/;s/versionName "[^"]+"/versionName "2.8.0"/' android/app/build.gradle
 
       - name: Sync web assets into native project
         run: npx cap sync android
@@ -67,6 +67,8 @@ jobs:
           mkdir -p android/app/src/main/res/drawable
           cp native-templates/MainActivity.java android/app/src/main/java/com/yared/hymntracker/MainActivity.java
           cp native-templates/PlaybackService.java android/app/src/main/java/com/yared/hymntracker/PlaybackService.java
+          cp native-templates/LessonPlan.java android/app/src/main/java/com/yared/hymntracker/LessonPlan.java
+          cp native-templates/LessonPlayer.java android/app/src/main/java/com/yared/hymntracker/LessonPlayer.java
           cp native-templates/PlaybackNotificationPlugin.java android/app/src/main/java/com/yared/hymntracker/PlaybackNotificationPlugin.java
           cp native-templates/AudioFileSaverPlugin.java android/app/src/main/java/com/yared/hymntracker/AudioFileSaverPlugin.java
           cp native-templates/ReminderPlugin.java android/app/src/main/java/com/yared/hymntracker/ReminderPlugin.java

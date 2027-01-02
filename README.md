@@ -1,14 +1,44 @@
-# Yared Hymn Tracker 2.7.0
+# Yared Hymn Tracker 2.8.0
 
 Open **www/index.html** directly in a browser for a self-contained trial. The file includes the player, practice tools, PDF reader, OCR model, and a short instrumental exercise. No local web server, account or GitHub upload is needed to practice with local files.
 
+## Pause and continue a lesson
+
+Open a hymn and choose **Learn → Teacher** or **Learn → Continuous**. Pick a section length, an A–B range or a group of marked phrases. Tap **Start**. Teacher repeats the section until you move on. Continuous advances after the number of repeats you choose.
+
+- **Listen** plays the section. **Your turn** shows how long you have to sing. Playback returns automatically when the countdown finishes.
+- **Pause** holds the lesson until you choose **Start**. A pause while listening saves the playback position. A pause during your turn replays that section from its start without spending a repeat. The mini player uses the same controls.
+- **Say “Start”** is optional. Pause, tap that button and say “Start” once. Use it while the app is open and the phone is unlocked. The device’s speech service may process audio online. Tap **Start** if speech recognition is unavailable. Yared does not continuously listen for a command.
+- **Reopen a paused lesson** by opening the same hymn and tapping **Start** on its saved lesson card. Yared remembers one lesson per hymn on this device, including the repeat, phrases and reviews. Keep the same browser or app storage, audio and phrase markers. This local position is independent of backups and Sheets. **Stop**, completing Continuous or **Clear saved lesson** removes it.
+
+## Practicing with the phone locked
+
+Build and install the Android app from this version for screen-off lessons. Start while the phone is unlocked. For best results, use downloaded audio and wait for **Screen-off playback active** before locking. Android plays the recording and times the response intervals through its media playback service. The notification can pause or resume the lesson. The sleep timer, audio interruptions and unplugging headphones can pause playback. Closing the app from Recents or forcing it to stop ends background playback.
+
+For local audio, the app prepares a temporary copy in its private cache and deletes it when the lesson ends. It needs room for the recording. Audio over 512 MB, unsupported formats or links and some device restrictions may trigger **Using browser playback**. For a streaming link, keep your connection active.
+
+Standalone HTML and GitHub Pages use the browser player. It checks for a missed turn when the page wakes. You can choose **Keep screen awake during lessons** in supported browsers. It releases the screen lock on pause or stop. A browser can suspend audio or ask for another tap on **Start** after locking.
+
+## Folder progress
+
+Open **Library**. Each folder shows a bar, a percentage and the number of completed hymns. The total includes hymns inside subfolders. The selector beside **Progress** changes what counts across all folders. Searching and filtering leave these counts unchanged.
+
+| Choice | A hymn counts when |
+| --- | --- |
+| Well Memorized (default) | Its rating is Well Memorized. |
+| Practiced once | It has at least one recorded practice. |
+| Learning or better | Its rating is Learning or Well Memorized. |
+| Continuous completed | It has at least one completed Continuous session. |
+
+The rule is saved with your preferences. Empty folders display 0%. The bar reaches 100% when every hymn qualifies. These choices leave Journey requirements and ratings unchanged.
+
 ## From child learner to መሪጌታ
 
-Open **Journey** to see the village. Tap **My path** beneath it to preview the stages for the selected game. To try the trail before adding your music, open the instrumental sample on **Today**, then choose **Journey → ዜማ ቤት → Create course**.
+Open **Journey** to see the village. Tap **My path** beneath it to preview the six stages. To try the trail before adding your music, open the instrumental sample on **Today**, then choose **Journey → ዜማ ቤት → Create course**.
 
 1. Tap any house, select the hymns to study and create the course. The learner stands beside your next hymn. **Find hymn** jumps to it on a longer trail.
 2. Practice and rate each hymn. The goal above the map shows the rating that counts as covered. When every hymn is covered, choose **Recall challenge** and recall each phrase without hints.
-3. Each covered hymn counts as one level. On a three-level trail the learner progresses from Kolo Temari to Chant Student, Chant Leader and finally Merigeta. House mastery and the recall challenge are separate from growth. Shared hymns use their existing practice records.
+3. A perfect challenge in a new house moves the learner one stage up the path. Each house counts once, in any order. The fifth earns መሪጌታ and a graduation scene. Earlier house achievements count. Retakes and custom courses keep their own rewards.
 
 The art is drawn on the device. Theme changes, uploaded map pictures, course locks and the option to turn game mode off are still available. Your device’s reduced motion setting pauses decorative animation and skips walking transitions.
 
@@ -103,6 +133,6 @@ Use **Settings → Storage, backups & trash → Export backup**. Keep this JSON 
 
 Preserve the hidden **.github** directory and put the contents of this archive at the repository root. Review existing repository changes and back up data before replacing files. The included workflows run on main or by manual dispatch. For Pages, select **GitHub Actions** as the Pages source. Only the www directory is published. A first online visit installs the web shell. Remote audio still needs connectivity until downloaded.
 
-**Build Android APK** generates the Android project with Capacitor, adds the supplied native files and builds a debug APK. The artifact is named **yared-hymn-tracker-apk**. This source archive contains no compiled APK or release signing key. A debug build from a different key may require a fresh installation. Always export first. The playback service forwards controls to the web player. Background playback depends on the WebView and device power settings.
+**Build Android APK** generates the Android project with Capacitor, adds the supplied native files and builds a debug APK. The artifact is named **yared-hymn-tracker-apk**. This source archive contains no compiled APK or release signing key. A debug build from a different key may require a fresh installation. Always export first. Teacher and Continuous use the native playback service. Ordinary playback still uses the web player.
 
 For optional Sheets sync, see **google-sheets-sync/SETUP.md**. The sync protocol remains compatible with 2.5 and 2.6. A working 2.6 script can stay in place.

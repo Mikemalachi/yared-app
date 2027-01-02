@@ -1,8 +1,8 @@
-# Optional Google Sheets sync for Yared 2.7
+# Optional Google Sheets sync for Yared 2.8
 
 Skip this setup for a local HTML trial. A personal backup is the way to move courses, voice recordings, precise lyric timings, practice history and rewards.
 
-Version 2.7 supports the 2.5 and 2.6 sync formats. If you already deployed the 2.6 script, keep using that deployment. When upgrading an older script, use the included Code.gs to preserve encoded audio links.
+Version 2.8 supports the 2.5 and 2.6 sync formats. If you already deployed the 2.6 script, keep using that deployment. When upgrading an older script, use the included Code.gs to preserve encoded audio links.
 
 ## Upgrade an existing Sheet
 
@@ -10,7 +10,7 @@ Version 2.7 supports the 2.5 and 2.6 sync formats. If you already deployed the 2
 2. In the original spreadsheet, go to **Extensions → Apps Script**. Replace the Yared script with the supplied **Code.gs** and save.
 3. Run **setup** once, reviewing the requested permissions. The script adds missing columns including dueAt, formats and sorts the hymn tabs, and keeps existing IDs.
 4. Choose **Deploy → Manage deployments**, edit the deployment, choose **New version**, and deploy. Use the deployment URL ending in /exec. Keep the same URL and secret for devices already connected.
-5. Update each device to 2.7. In **Settings → Google Sheets sync** start with **Sync now** and check the result before enabling automatic sync. Old clients should stay disconnected.
+5. Update each device to 2.8. In **Settings → Google Sheets sync** start with **Sync now** and check the result before enabling automatic sync. Old clients should stay disconnected.
 
 ## First setup
 

@@ -1,5 +1,6 @@
 package com.yared.hymntracker;
 
+import com.getcapacitor.JSObject;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -35,8 +36,86 @@ public class PlaybackService extends Service {
 
     public interface ControlListener {
         void onControl(String action);
+        void onLesson(JSObject data);
+        boolean wantsTicks();
     }
-    private static ControlListener listener;
+    public static final String ACTION_LESSON="com.yared.hymntracker.LESSON";
+    static final class Config {
+        final JSObject data;
+        final java.io.File file;
+        Config(JSObject obj,java.io.File f){data=obj;file=f;}
+    }
+    static final java.util.concurrent.ConcurrentMap<String,Config> pending=new java.util.concurrent.ConcurrentHashMap<>();
+    static void cancelPending(String id){
+        Config cfg=pending.remove(id);
+        if(cfg!=null&&cfg.file!=null)cfg.file.delete();
+    }
+    private static PlaybackService live;
+    private LessonPlayer lesson;
+    private boolean destroying;
+    boolean wantsTicks(){
+        ControlListener l=listener;
+        return l!=null&&l.wantsTicks();
+    }
+    static void control(String id,String action,double value) {
+        if(live!=null&&live.lesson!=null&&live.lesson.token.equals(id)){
+            live.lesson.command(action,value);
+            return;
+        }
+        Config queued=pending.get(id);
+        if(queued!=null){
+            if("pause".equals(action)||"resume".equals(action))queued.data.put("held","pause".equals(action));
+            if("speed".equals(action))queued.data.put("speed",value);
+            if("sleep".equals(action))queued.data.put("sleepAt",(long)value);
+        }
+    }
+    private void startLesson(String token){
+        Config cfg=pending.remove(token);
+        if(cfg==null){
+            if(lesson==null){startForeground(NOTIF_ID,buildNotification());stopForeground(true);stopSelf();}
+            return;
+        }
+        if(lesson!=null)lesson.exit("stopped");
+        currentTitle=cfg.data.optString("title","Yared");
+        statusText="Preparing lesson";modeActive=true;isPlaying=true;
+        startForeground(NOTIF_ID,buildNotification());
+        try{
+            lesson=new LessonPlayer(this,cfg.data,cfg.file);
+            lesson.prepare(currentTitle,cfg.data.optString("remote",""));
+        }catch(Exception e){
+            if(lesson!=null)lesson.exit("failure");
+            else{
+                if(cfg.file!=null)cfg.file.delete();
+                JSObject out=new JSObject();out.put("token",token);out.put("event","failure");
+                if(listener!=null)listener.onLesson(out);
+                modeActive=isPlaying=false;stopForeground(true);stopSelf();
+            }
+        }
+    }
+    void lessonUpdate(LessonPlayer from,JSObject data,boolean active,String detail) {
+        if(lesson!=from)return;
+        String event=data.optString("event");
+        if(!"time".equals(event)){
+            boolean last=!"state".equals(event);
+            if(last)lesson=null;
+            statusText=last?"Paused":detail;
+            modeActive=!last;
+            isPlaying=active;
+            if(!destroying){
+                if(last)stopForeground(true);
+                else getSystemService(NotificationManager.class).notify(NOTIF_ID,buildNotification());
+                persistStateForWidget();DueHymnsWidgetProvider.refreshAll(this);
+            }
+        }
+        if(listener!=null)listener.onLesson(data);
+    }
+    @Override public void onTaskRemoved(Intent root) {
+        if(lesson!=null)lesson.exit("stopped");
+        stopSelf();super.onTaskRemoved(root);
+    }
+
+
+    private static volatile ControlListener listener;
     public static void setControlListener(ControlListener l) {
         listener = l;
     }
@@ -47,6 +126,9 @@ public class PlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        destroying=true;
+        if(lesson!=null)lesson.exit("stopped");
+        if(live==this)live=null;
         isPlaying = false;
         modeActive = false;
         statusText = "";
@@ -64,14 +146,25 @@ public class PlaybackService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        createChannel();
+        live=this;createChannel();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && intent.getAction() != null) {
             String action = intent.getAction();
-            if (ACTION_UPDATE.equals(action)) {
+            if(ACTION_LESSON.equals(action)){
+                startLesson(intent.getStringExtra("token"));
+            }else if(lesson!=null&&!ACTION_STOP.equals(action)){
+                if(ACTION_PAUSE.equals(action))lesson.command("pause",0);
+                else if(ACTION_PLAY.equals(action))lesson.command("resume",0);
+                else if(ACTION_MODE_NEXT.equals(action))lesson.command("next",0);
+                else if(ACTION_MODE_PREV.equals(action))lesson.command("previous",0);
+                else if(ACTION_NEXT.equals(action)||ACTION_PREV.equals(action)){
+                    lesson.command("pause",0);
+                    if(listener!=null)listener.onControl(action);
+                }
+            }else if (ACTION_UPDATE.equals(action)) {
                 if (intent.hasExtra(EXTRA_TITLE)) {
                     currentTitle = intent.getStringExtra(EXTRA_TITLE);
                 }
@@ -188,6 +281,9 @@ public class PlaybackService extends Service {
                 .setStyle(new MediaStyle().setShowActionsInCompactView(0, 1, 2));
         }
 
+        if(lesson!=null&&lesson.mediaToken()!=null){
+            builder.setStyle(new MediaStyle().setMediaSession(lesson.mediaToken()).setShowActionsInCompactView(1,2,3));
+        }
         return builder.build();
     }
 
